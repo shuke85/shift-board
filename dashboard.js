@@ -5786,12 +5786,8 @@
         if (video.readyState >= 2 && Date.now() - backupScanLastFrameAt >= 250) {
           backupScanLastFrameAt = Date.now();
           let value = '';
-          if (backupScanDetector) {
-            const codes = await backupScanDetector.detect(video);
-            value = codes && codes[0] && codes[0].rawValue;
-          }
-          const nativeValueStalled = value && value === backupScanLastValue && Date.now() - backupScanLastAt > 600;
-          if ((!value || nativeValueStalled) && window.jsQR && backupScanCanvasContext && video.videoWidth > 0) {
+          /* 使用逐帧解码，避免部分手机浏览器的原生检测器重复返回第一张缓存画面。 */
+          if (window.jsQR && backupScanCanvasContext && video.videoWidth > 0) {
             const width = Math.min(960, video.videoWidth);
             const height = Math.round(video.videoHeight * width / video.videoWidth);
             backupScanCanvas.width = width;
@@ -5800,6 +5796,10 @@
             const pixels = backupScanCanvasContext.getImageData(0, 0, width, height);
             const result = window.jsQR(pixels.data, width, height, { inversionAttempts: 'dontInvert' });
             value = result && result.data;
+          }
+          if (!value && backupScanDetector) {
+            const codes = await backupScanDetector.detect(video);
+            value = codes && codes[0] && codes[0].rawValue;
           }
           if (value && (value !== backupScanLastValue || Date.now() - backupScanLastAt > 900)) {
             backupScanLastValue = value;

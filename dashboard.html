@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>班次看板</title>
+<link rel="icon" type="image/png" href="icons/icon128.png">
 <style>
  /* ============ 整板配色（由 JS 从 state.theme 注入） ============ */
  :root {
@@ -1878,7 +1879,8 @@ body:not(.config-mode):not(.todo-mode) .wrap { max-width: none; }
 #viewBoard .board-clockbar { min-height: 18px; margin: 0 2px 2px; }
 #viewBoard { width: 100%; max-width: none; margin-left: auto; margin-right: auto; }
 body.panel-mode #viewBoard .board-topbar, #viewBoard .board-topbar { min-height: 36px; margin-bottom: 2px; justify-content: space-between; }
-#viewBoard .brand { color: var(--ink); font-size: 15px; font-weight: 750; letter-spacing: -.02em; }
+#viewBoard .brand { color: var(--ink); font-size: 15px; font-weight: 750; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
+#viewBoard .brand-logo { width: 28px; height: 28px; border-radius: 7px; flex: 0 0 auto; }
 #viewBoard .top-actions { display: flex; gap: 6px; }
 #viewBoard .icon-btn { width: 34px; height: 34px; border: 1px solid var(--card-line-soft); border-radius: 10px; background: var(--card-bg); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow); }
 #viewBoard .icon-btn:hover { color: var(--theme-accent); }
@@ -2290,7 +2292,7 @@ body.panel-mode #viewConfig .cfg-side.mode-hover:hover { width: 170px; flex-basi
   <!-- ============ 看板 ============ -->
   <section id="viewBoard" style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto;">
     <div class="topbar board-topbar">
-      <div class="brand" id="boardGreeting">班次看板</div>
+      <div class="brand" id="boardGreeting"><img class="brand-logo" src="icons/icon128.png" alt=""><span id="boardGreetingText">班次看板</span></div>
       <div class="top-actions">
         <button class="icon-btn" id="btnTodoPage" type="button" aria-label="待办"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button>
         <button class="icon-btn" id="btnExportMonth" type="button" aria-label="导出看板"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M12 13v5M10 16l2 2 2-2"/></svg></button>

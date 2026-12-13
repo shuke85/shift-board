@@ -142,7 +142,7 @@
     const greeting = h >= 5 && h < 11 ? '早上好' : (h >= 11 && h < 13 ? '中午好' : (h >= 13 && h < 18 ? '下午好' : '晚上好'));
     const person = state && SB.activePerson(state);
     const text = greeting + (person ? '，' + person + '！' : '！');
-    const brand = $('boardGreeting');
+    const brand = $('boardGreetingText');
     if (brand) brand.textContent = text;
     if (pushTitle.lastText === text) return;
     pushTitle.lastText = text;

@@ -1869,9 +1869,6 @@ body.panel-mode #viewConfig .cfg-body-head.title-line { display: block; }
 #paneBackup #cfgResetAll.hide { display: none; }
 #paneBackup .bk-confirm-import { display: none; flex-direction: column; gap: 10px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--card-line-soft); border-radius: 12px; background: color-mix(in srgb, var(--page-bg) 55%, var(--card-bg)); }
 #paneBackup .bk-confirm-import.on { display: flex; }
-#paneBackup .bk-scan { margin-top: 14px; padding: 14px; border: 1px solid var(--card-line-soft); border-radius: 14px; background: color-mix(in srgb, var(--page-bg) 55%, var(--card-bg)); }
-#paneBackup .bk-scan video { display: block; width: min(100%, 420px); max-height: 52vh; margin: 0 auto 10px; border-radius: 12px; background: #111; object-fit: cover; }
-#paneBackup .bk-scan .bk-desc { margin: 8px 0 12px; text-align: center; }
 #paneBackup .bk-confirm-text { font-size: 13px; color: var(--ink); white-space: pre-line; line-height: 1.6; }
 #paneBackup .bk-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* 看板主视图：重排展示层，沿用原有数据节点和事件绑定 */
@@ -3120,19 +3117,13 @@ body.panel-mode #viewConfig .cfg-side.mode-hover:hover { width: 170px; flex-basi
           <div class="bk-title">导出备份</div>
           <button class="bk-btn dark" id="cfgBackupExport" type="button">导出备份文件</button>
         </div>
-        <div class="bk-desc">电脑插件可在「备份与恢复」中展开本系统备份二维码，再用手机扫描导入。较大的备份会分成多张二维码，请按提示收齐。</div>
+        <div class="bk-desc">导出为 JSON 文件，可在其他设备的「导入备份」中选择恢复。</div>
         <div class="msg" id="cfgBackupExportMsg"></div>
       </section>
 
       <section class="bk-card">
         <div class="bk-row">
           <div class="bk-title">导入备份</div>
-          <button class="bk-btn dark" id="cfgBackupScanStart" type="button">扫描备份二维码</button>
-        </div>
-        <div class="bk-scan hidden" id="cfgBackupScanPanel">
-          <video id="cfgBackupScanVideo" playsinline muted></video>
-          <div class="bk-desc" id="cfgBackupScanStatus">将二维码放入取景框内。</div>
-          <button class="bk-btn" id="cfgBackupScanStop" type="button">停止扫描</button>
         </div>
         <label class="bk-drop" id="cfgBackupDrop" for="cfgBackupFile">
           <span class="bk-drop-ic"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
@@ -3285,7 +3276,6 @@ body.panel-mode #viewConfig .cfg-side.mode-hover:hover { width: 170px; flex-basi
 
 <script>window.chrome = window.chrome || {}; if (!window.chrome.runtime) window.chrome.runtime = { getManifest: () => ({ version: '4.0.23' }) };</script>
 <script src="store.js"></script>
-<script src="jsQR.js"></script>
-<script src="dashboard.js?v=qr-scan-20261213-2"></script>
+<script src="dashboard.js"></script>
 </body>
 </html>

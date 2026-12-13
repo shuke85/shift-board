@@ -2855,7 +2855,7 @@
       hint.textContent = '以最近一次加班为例 → 「' + SB.fillTemplate(draft.tplOtTitle, vars) + '」/「' +
         SB.fillTemplate(draft.tplOtSub, vars) + '」，' +
         (remD.getMonth() + 1) + '月' + remD.getDate() + '日 ' + SB.pad(remD.getHours()) + ':00 提醒。' +
-        '点「去查看」会打开后台并带上时间范围 ' + SB.otStartText(sample) + ' ~ ' + SB.otEndText(sample) + '。';
+        '加班提醒中的「查看」会回到本看板查看对应日期。';
     }
   }
 
@@ -4911,10 +4911,8 @@
             type: 'shift-board-pill-preview-ot',
             title: SB.fillTemplateHtml(draft.tplOtTitle, vars, SB.HIGHLIGHT_KEYS.otTitle),
             text: SB.fillTemplateHtml(draft.tplOtSub, vars, SB.HIGHLIGHT_KEYS.otSub),
-            goLabel: draft.tplOtGo,
-            knowLabel: draft.tplKnow,
-            openUrl: SB.otRegisterUrl(draft, sample),
-            fill: SB.otFill(draft, sample)
+            knowLabel: draft.tplKnow
+            /* 网页版不跳转到业务系统 */
           }, '*');
         } catch (e) {}
         setMsg('已在真实顶栏弹出加班提醒示例（8 秒后收起）。', 'ok');
@@ -5579,22 +5577,6 @@
           exportedAt: SB.tsLabel(new Date()),
           state: picked
         };
-        const codeBox = $('cfgBackupCode');
-        if (codeBox) {
-          const source = new TextEncoder().encode(JSON.stringify(payload));
-          let packed = source;
-          let prefix = 'SB1.';
-          if (typeof CompressionStream !== 'undefined') {
-            try {
-              const stream = new Blob([source]).stream().pipeThrough(new CompressionStream('gzip'));
-              packed = new Uint8Array(await new Response(stream).arrayBuffer());
-              prefix = 'SB1G.';
-            } catch (e) {}
-          }
-          let binary = '';
-          packed.forEach((b) => { binary += String.fromCharCode(b); });
-          codeBox.value = prefix + btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-        }
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -5753,36 +5735,112 @@
         backupMsg('cfgBackupImportMsg', '导入失败：' + (err && err.message ? err.message : String(err)), 'err');
       }
     };
-    const codeImportBtn = $('cfgBackupCodeImport');
-    if (codeImportBtn) codeImportBtn.addEventListener('click', async () => {
-      const box = $('cfgBackupCode'), msg = $('cfgBackupCodeMsg');
+    let backupScanStream = null;
+    let backupScanFrame = 0;
+    let backupScanBusy = false;
+    let backupScanParts = null;
+    let backupScanLastValue = '';
+    let backupScanLastAt = 0;
+    let backupScanDetector = null;
+    const stopBackupScan = () => {
+      if (backupScanFrame) cancelAnimationFrame(backupScanFrame);
+      backupScanFrame = 0;
+      if (backupScanStream) backupScanStream.getTracks().forEach((track) => track.stop());
+      backupScanStream = null;
+      const video = $('cfgBackupScanVideo');
+      if (video) video.srcObject = null;
+      const panel = $('cfgBackupScanPanel');
+      if (panel) panel.classList.add('hidden');
+    };
+    const decodeBackupQr = async (pages) => {
+      const encoding = pages[0].encoding;
+      const encoded = pages.map((p) => p.data).join('');
+      const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/');
+      const binary = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      let jsonBytes = bytes;
+      if (encoding === 'g') {
+        if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持解压二维码备份。');
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        jsonBytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      } else if (encoding !== 'j') throw new Error('二维码备份编码不受支持。');
+      const json = new TextDecoder().decode(jsonBytes);
+      const data = JSON.parse(json);
+      if (!data || data.format !== 'shift-board-backup' || !data.state) throw new Error('二维码内容不是有效的班次看板备份。');
+      const dt = new DataTransfer();
+      dt.items.add(new File([json], '班次看板二维码备份.json', { type: 'application/json' }));
+      fileInputEl.files = dt.files;
+      syncBackupFile();
+      stopBackupScan();
+      backupMsg('cfgBackupImportMsg', '二维码备份已收齐，正在准备导入…', 'ok');
+      await runImport();
+    };
+    const scanBackupFrame = async () => {
+      if (!backupScanStream || backupScanBusy) return;
+      backupScanBusy = true;
       try {
-        let code = String(box && box.value || '').trim();
-        if (!code) throw new Error('请先粘贴备份码。');
-        let mode = 'plain';
-        if (code.startsWith('SB1G.')) { mode = 'gzip'; code = code.slice(5); }
-        else if (code.startsWith('SB1.')) code = code.slice(4);
-        else throw new Error('备份码格式不正确。');
-        const binary = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
-        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-        let jsonBytes = bytes;
-        if (mode === 'gzip') {
-          if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持压缩备份码，请改用备份文件导入。');
-          const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-          jsonBytes = new Uint8Array(await new Response(stream).arrayBuffer());
+        const video = $('cfgBackupScanVideo');
+        if (video.readyState >= 2) {
+          const codes = await backupScanDetector.detect(video);
+          const value = codes && codes[0] && codes[0].rawValue;
+          if (value && (value !== backupScanLastValue || Date.now() - backupScanLastAt > 900)) {
+            backupScanLastValue = value;
+            backupScanLastAt = Date.now();
+            const match = /^SBQR1\|([^|]+)\|(\d+)\|(\d+)\|([gj])\|([A-Za-z0-9_-]+)$/.exec(value);
+            if (match) {
+              const part = { transferId: match[1], index: Number(match[2]), total: Number(match[3]), encoding: match[4], data: match[5] };
+              if (!part.total || part.total > 300 || part.index < 1 || part.index > part.total) throw new Error('二维码分片编号无效。');
+              if (!backupScanParts || backupScanParts.transferId !== part.transferId) {
+                backupScanParts = { transferId: part.transferId, total: part.total, encoding: part.encoding, parts: new Map() };
+              }
+              if (backupScanParts.total !== part.total || backupScanParts.encoding !== part.encoding) throw new Error('二维码分片信息不一致，请重新扫描。');
+              backupScanParts.parts.set(part.index, part);
+              const count = backupScanParts.parts.size;
+              $('cfgBackupScanStatus').textContent = part.total > 1
+                ? '已收取 ' + count + ' / ' + part.total + ' 张，请对准插件屏幕继续扫描。'
+                : '二维码已读取，正在校验备份…';
+              if (count === part.total) {
+                const pages = [];
+                for (let i = 1; i <= part.total; i++) {
+                  if (!backupScanParts.parts.has(i)) return;
+                  pages.push(backupScanParts.parts.get(i));
+                }
+                await decodeBackupQr(pages);
+                return;
+              }
+            }
+          }
         }
-        const json = new TextDecoder().decode(jsonBytes);
-        JSON.parse(json);
-        const dt = new DataTransfer();
-        dt.items.add(new File([json], '班次看板备份码.json', { type: 'application/json' }));
-        fileInputEl.files = dt.files;
-        if (msg) { msg.textContent = '备份码已读取，正在准备导入…'; msg.style.color = ''; }
-        syncBackupFile();
-        await runImport();
       } catch (err) {
-        if (msg) { msg.textContent = err && err.message ? err.message : String(err); msg.style.color = '#c0392b'; }
+        const status = $('cfgBackupScanStatus');
+        if (status) status.textContent = err && err.message ? err.message : String(err);
+      } finally {
+        backupScanBusy = false;
+      }
+      if (backupScanStream) backupScanFrame = requestAnimationFrame(scanBackupFrame);
+    };
+    $('cfgBackupScanStart').addEventListener('click', async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('当前浏览器无法访问摄像头，请使用 HTTPS 网页并允许摄像头权限。');
+        if (!('BarcodeDetector' in window)) throw new Error('当前浏览器暂不支持网页扫码，请使用最新版 Chrome 或 Edge。');
+        backupScanDetector = new BarcodeDetector({ formats: ['qr_code'] });
+        backupScanParts = null;
+        backupScanLastValue = '';
+        backupScanLastAt = 0;
+        $('cfgBackupScanPanel').classList.remove('hidden');
+        $('cfgBackupScanStatus').textContent = '正在请求摄像头权限…';
+        backupScanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        const video = $('cfgBackupScanVideo');
+        video.srcObject = backupScanStream;
+        await video.play();
+        $('cfgBackupScanStatus').textContent = '将电脑插件上的二维码放入取景框；多张二维码会自动累计。';
+        scanBackupFrame();
+      } catch (err) {
+        stopBackupScan();
+        backupMsg('cfgBackupImportMsg', err && err.message ? err.message : String(err), 'err');
       }
     });
+    $('cfgBackupScanStop').addEventListener('click', stopBackupScan);
     if (fileInputEl) fileInputEl.addEventListener('change', () => { syncBackupFile(); runImport(); });
 
     const resetBtnEl = $('cfgResetAll');

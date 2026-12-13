@@ -1836,7 +1836,6 @@ body.panel-mode #viewConfig .cfg-body-head.title-line { display: block; }
 #paneBackup .bk-btn.danger:hover { background: var(--dk-s2, #fdf1ef); }
 #paneBackup .bk-btn.danger.solid { background: #c0392b; border-color: #c0392b; color: var(--dk-tx, #fff); font-weight: 600; }
 #paneBackup .bk-btn.danger.solid:hover { background: #a93226; }
-#paneBackup #cfgBackupCode { box-sizing: border-box; width: 100%; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--card-line-soft); border-radius: 10px; background: var(--card-bg); color: var(--ink); font: 12px/1.5 ui-monospace, Consolas, monospace; resize: vertical; overflow-wrap: anywhere; }
 #paneBackup .bk-drop { margin-top: 14px; border: 1.5px dashed var(--card-line-soft); border-radius: 14px; padding: 20px; display: flex; align-items: center; gap: 14px; cursor: pointer; background: color-mix(in srgb, var(--page-bg) 55%, var(--card-bg)); transition: border-color .15s, background .15s; }
 #paneBackup .bk-drop:hover { border-color: var(--theme-accent); }
 #paneBackup .bk-drop.on { border-style: solid; border-color: var(--theme-accent); background: color-mix(in srgb, var(--theme-accent) 8%, var(--card-bg)); }
@@ -1869,6 +1868,9 @@ body.panel-mode #viewConfig .cfg-body-head.title-line { display: block; }
 #paneBackup #cfgResetAll.hide { display: none; }
 #paneBackup .bk-confirm-import { display: none; flex-direction: column; gap: 10px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--card-line-soft); border-radius: 12px; background: color-mix(in srgb, var(--page-bg) 55%, var(--card-bg)); }
 #paneBackup .bk-confirm-import.on { display: flex; }
+#paneBackup .bk-scan { margin-top: 14px; padding: 14px; border: 1px solid var(--card-line-soft); border-radius: 14px; background: color-mix(in srgb, var(--page-bg) 55%, var(--card-bg)); }
+#paneBackup .bk-scan video { display: block; width: min(100%, 420px); max-height: 52vh; margin: 0 auto 10px; border-radius: 12px; background: #111; object-fit: cover; }
+#paneBackup .bk-scan .bk-desc { margin: 8px 0 12px; text-align: center; }
 #paneBackup .bk-confirm-text { font-size: 13px; color: var(--ink); white-space: pre-line; line-height: 1.6; }
 #paneBackup .bk-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* 看板主视图：重排展示层，沿用原有数据节点和事件绑定 */
@@ -3113,21 +3115,22 @@ body.panel-mode #viewConfig .cfg-side.mode-hover:hover { width: 170px; flex-basi
     <div class="pane" id="paneBackup">
       <section class="bk-card">
         <div class="bk-row">
-          <div class="bk-title">导出备份与备份码</div>
-          <button class="bk-btn dark" id="cfgBackupExport" type="button">导出文件并生成备份码</button>
+          <div class="bk-title">导出备份</div>
+          <button class="bk-btn dark" id="cfgBackupExport" type="button">导出备份文件</button>
         </div>
-        <div class="bk-desc">也可以生成备份码，在另一台设备的本页面输入后恢复。备份码包含排班和待办内容，请只通过私密方式传递。</div>
-        <textarea id="cfgBackupCode" rows="4" placeholder="点击「生成备份码」后显示；可复制到手机本页面导入" spellcheck="false"></textarea>
-        <div class="bk-row" style="margin-top:10px;">
-          <button class="bk-btn" id="cfgBackupCodeImport" type="button">用备份码恢复</button>
-          <span class="bk-file-ver" id="cfgBackupCodeMsg"></span>
-        </div>
+        <div class="bk-desc">电脑插件可在「备份与恢复」中展开本系统备份二维码，再用手机扫描导入。较大的备份会分成多张二维码，请按提示收齐。</div>
         <div class="msg" id="cfgBackupExportMsg"></div>
       </section>
 
       <section class="bk-card">
         <div class="bk-row">
           <div class="bk-title">导入备份</div>
+          <button class="bk-btn dark" id="cfgBackupScanStart" type="button">扫描备份二维码</button>
+        </div>
+        <div class="bk-scan hidden" id="cfgBackupScanPanel">
+          <video id="cfgBackupScanVideo" playsinline muted></video>
+          <div class="bk-desc" id="cfgBackupScanStatus">将二维码放入取景框内。</div>
+          <button class="bk-btn" id="cfgBackupScanStop" type="button">停止扫描</button>
         </div>
         <label class="bk-drop" id="cfgBackupDrop" for="cfgBackupFile">
           <span class="bk-drop-ic"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>

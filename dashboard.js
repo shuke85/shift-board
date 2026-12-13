@@ -5741,7 +5741,10 @@
     let backupScanParts = null;
     let backupScanLastValue = '';
     let backupScanLastAt = 0;
+    let backupScanLastFrameAt = 0;
     let backupScanDetector = null;
+    const backupScanCanvas = document.createElement('canvas');
+    const backupScanCanvasContext = backupScanCanvas.getContext('2d', { willReadFrequently: true });
     const stopBackupScan = () => {
       if (backupScanFrame) cancelAnimationFrame(backupScanFrame);
       backupScanFrame = 0;
@@ -5780,9 +5783,22 @@
       backupScanBusy = true;
       try {
         const video = $('cfgBackupScanVideo');
-        if (video.readyState >= 2) {
-          const codes = await backupScanDetector.detect(video);
-          const value = codes && codes[0] && codes[0].rawValue;
+        if (video.readyState >= 2 && Date.now() - backupScanLastFrameAt >= 250) {
+          backupScanLastFrameAt = Date.now();
+          let value = '';
+          if (backupScanDetector) {
+            const codes = await backupScanDetector.detect(video);
+            value = codes && codes[0] && codes[0].rawValue;
+          } else if (window.jsQR && backupScanCanvasContext) {
+            const width = Math.min(960, video.videoWidth);
+            const height = Math.round(video.videoHeight * width / video.videoWidth);
+            backupScanCanvas.width = width;
+            backupScanCanvas.height = height;
+            backupScanCanvasContext.drawImage(video, 0, 0, width, height);
+            const pixels = backupScanCanvasContext.getImageData(0, 0, width, height);
+            const result = window.jsQR(pixels.data, width, height, { inversionAttempts: 'dontInvert' });
+            value = result && result.data;
+          }
           if (value && (value !== backupScanLastValue || Date.now() - backupScanLastAt > 900)) {
             backupScanLastValue = value;
             backupScanLastAt = Date.now();
@@ -5822,11 +5838,14 @@
     $('cfgBackupScanStart').addEventListener('click', async () => {
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('当前浏览器无法访问摄像头，请使用 HTTPS 网页并允许摄像头权限。');
-        if (!('BarcodeDetector' in window)) throw new Error('当前浏览器暂不支持网页扫码，请使用最新版 Chrome 或 Edge。');
-        backupScanDetector = new BarcodeDetector({ formats: ['qr_code'] });
+        backupScanDetector = ('BarcodeDetector' in window)
+          ? new BarcodeDetector({ formats: ['qr_code'] })
+          : null;
+        if (!backupScanDetector && (!window.jsQR || !backupScanCanvasContext)) throw new Error('当前浏览器不支持网页扫码。');
         backupScanParts = null;
         backupScanLastValue = '';
         backupScanLastAt = 0;
+        backupScanLastFrameAt = 0;
         $('cfgBackupScanPanel').classList.remove('hidden');
         $('cfgBackupScanStatus').textContent = '正在请求摄像头权限…';
         backupScanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });

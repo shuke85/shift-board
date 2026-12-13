@@ -5789,7 +5789,9 @@
           if (backupScanDetector) {
             const codes = await backupScanDetector.detect(video);
             value = codes && codes[0] && codes[0].rawValue;
-          } else if (window.jsQR && backupScanCanvasContext) {
+          }
+          const nativeValueStalled = value && value === backupScanLastValue && Date.now() - backupScanLastAt > 600;
+          if ((!value || nativeValueStalled) && window.jsQR && backupScanCanvasContext && video.videoWidth > 0) {
             const width = Math.min(960, video.videoWidth);
             const height = Math.round(video.videoHeight * width / video.videoWidth);
             backupScanCanvas.width = width;
@@ -5813,7 +5815,7 @@
               backupScanParts.parts.set(part.index, part);
               const count = backupScanParts.parts.size;
               $('cfgBackupScanStatus').textContent = part.total > 1
-                ? '已收取 ' + count + ' / ' + part.total + ' 张，请对准插件屏幕继续扫描。'
+                ? '已识别第 ' + part.index + ' / ' + part.total + ' 张（已收取 ' + count + ' / ' + part.total + '），请继续对准二维码。'
                 : '二维码已读取，正在校验备份…';
               if (count === part.total) {
                 const pages = [];
